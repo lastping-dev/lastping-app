@@ -35,6 +35,13 @@ func withToolCall(ctx context.Context, label string) context.Context {
 	return context.WithValue(ctx, toolCallKey{}, toolCall{label: label, id: uuid.NewString(), signal: &callSignal{}})
 }
 
+// withoutToolCall returns ctx detached from its tool call, for a request that
+// is not the call's own answer: it is sent unlabelled, so the API does not
+// record it, and its response cannot trigger the setup note (nudge.go).
+func withoutToolCall(ctx context.Context) context.Context {
+	return context.WithValue(ctx, toolCallKey{}, nil)
+}
+
 // callFromContext returns the tool call ctx belongs to, if any.
 func callFromContext(ctx context.Context) (toolCall, bool) {
 	tc, ok := ctx.Value(toolCallKey{}).(toolCall)
