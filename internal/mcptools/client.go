@@ -13,6 +13,8 @@ type APIClient struct {
 	BaseURL string
 	apiKey  string
 	HTTP    *http.Client
+	// agentLookupTimeout bounds unknownAgent's extra request (agent_unknown.go).
+	agentLookupTimeout time.Duration
 }
 
 // NewAPIClient creates an APIClient. baseURL must NOT have a trailing slash.
@@ -22,6 +24,8 @@ func NewAPIClient(baseURL, apiKey string) *APIClient {
 		BaseURL: baseURL,
 		apiKey:  apiKey,
 		HTTP:    &http.Client{Timeout: 15 * time.Second},
+
+		agentLookupTimeout: unknownAgentLookupTimeout,
 	}
 }
 

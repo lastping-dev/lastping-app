@@ -39,6 +39,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 
 	"github.com/mark3labs/mcp-go/mcp"
 	"github.com/mark3labs/mcp-go/server"
@@ -144,8 +145,11 @@ func registerFailureInboxTools(s *server.MCPServer) {
 // of failure_signature and duration_vs_normal is the "your check failed" the
 // agent already knew.
 func (c *APIClient) listOpenIncidents(ctx context.Context, agentID string, limit int) (*mcp.CallToolResult, error) {
-	url := fmt.Sprintf("%s/api/v1/agents/%s/open-incidents?limit=%d", c.BaseURL, agentID, limit)
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if dotSegment(agentID) {
+		return c.unknownAgent(ctx, agentRefusal{arg: "agent_id", id: agentID, malformed: true, inbox: true, fallback: invalidAgentID("agent_id", agentID)}), nil
+	}
+	target := fmt.Sprintf("%s/api/v1/agents/%s/open-incidents?limit=%d", c.BaseURL, url.PathEscape(agentID), limit)
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return mcp.NewToolResultError(buildFailed(err).Error()), nil
 	}
@@ -161,11 +165,15 @@ func (c *APIClient) listOpenIncidents(ctx context.Context, agentID string, limit
 		// The API resolves the agent WITHIN the caller's project and answers
 		// 404 for an agent that belongs to another one, so this message must
 		// not claim the id does not exist anywhere.
-		return mcp.NewToolResultError(fmt.Sprintf(
-			"Agent not found in this project: agent_id=%s. Use list_agents to find valid IDs, or register_agent to create one.", agentID)), nil
+		return c.unknownAgent(ctx, agentRefusal{arg: "agent_id", id: agentID, inbox: true, fallback: fmt.Sprintf(
+			"Agent not found in this project: agent_id=%s. Use list_agents to find valid IDs, or register_agent to create one.", quoteArg(agentID))}), nil
 	}
 	if resp.StatusCode != http.StatusOK {
-		return mcp.NewToolResultError(c.problem(resp).Error()), nil
+		problem := c.problem(resp).Error()
+		if agentIDMalformed(resp.StatusCode, agentID) {
+			return c.unknownAgent(ctx, agentRefusal{arg: "agent_id", id: agentID, malformed: true, inbox: true, fallback: problem}), nil
+		}
+		return mcp.NewToolResultError(problem), nil
 	}
 
 	var incidents []json.RawMessage

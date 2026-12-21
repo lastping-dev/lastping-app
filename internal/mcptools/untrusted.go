@@ -53,13 +53,20 @@ const untrustedDescSentence = "`untrusted_fields` names the `data` fields LastPi
 // array (as "steps" does — one run can report several), the dotted field
 // applies to every element of it, not just the first.
 func untrustedResult(data any, fields ...string) (*mcp.CallToolResult, error) {
+	out, err := untrustedText(data, fields...)
+	if err != nil {
+		return mcp.NewToolResultError(fmt.Sprintf("failed to encode response: %v", err)), nil
+	}
+	return mcp.NewToolResultText(out), nil
+}
+
+// untrustedText is untrustedResult's envelope as text, for a result that is
+// not a plain success (agent_unknown.go).
+func untrustedText(data any, fields ...string) (string, error) {
 	out, err := json.MarshalIndent(struct {
 		Notice          string   `json:"notice"`
 		UntrustedFields []string `json:"untrusted_fields"`
 		Data            any      `json:"data"`
 	}{untrustedNotice, fields, data}, "", "  ")
-	if err != nil {
-		return mcp.NewToolResultError(fmt.Sprintf("failed to encode response: %v", err)), nil
-	}
-	return mcp.NewToolResultText(string(out)), nil
+	return string(out), err
 }

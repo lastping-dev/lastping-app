@@ -148,7 +148,7 @@ func registerListRunsTool(s *server.MCPServer) {
 			// string otherwise); it stays listed because the value is copied
 			// from the hook's ?error_type=, so the list holds if that rule
 			// ever widens.
-			return c.proxyRead(ctx, "/api/v1/runs", q, "",
+			return c.proxyRead(ctx, "/api/v1/runs", q, nil,
 				"runs.title", "runs.rid", "runs.source_name", "runs.agent_name", "runs.project", "runs.upstream_error")
 		},
 	)

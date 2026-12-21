@@ -113,8 +113,11 @@ func registerObservabilityTools(s *server.MCPServer) {
 			q := url.Values{}
 			setIf(q, "range", req.GetString("range", ""))
 			setIf(q, "direction", req.GetString("direction", ""))
+			if dotSegment(id) {
+				return c.unknownAgent(ctx, agentRefusal{arg: "id", id: id, malformed: true, fallback: invalidAgentID("id", id)}), nil
+			}
 			return c.proxyRead(ctx, "/api/v1/agents/"+url.PathEscape(id)+"/calls", q,
-				fmt.Sprintf("Agent not found: id=%s. Use list_agents to find valid IDs or slugs.", id),
+				c.agentRefNotFound(ctx, id),
 				"calls.name", "calls.operations.name")
 		},
 	)
@@ -149,11 +152,14 @@ func registerObservabilityTools(s *server.MCPServer) {
 			// list_runs' runs.project). The top-level project only echoes
 			// the caller's own filter.
 			if id == "" {
-				return c.proxyRead(ctx, "/api/v1/agents/usage", q, "",
+				return c.proxyRead(ctx, "/api/v1/agents/usage", q, nil,
 					"days.model", "days.provider", "by_agent.name", "by_project.project")
 			}
+			if dotSegment(id) {
+				return c.unknownAgent(ctx, agentRefusal{arg: "id", id: id, malformed: true, fallback: invalidAgentID("id", id)}), nil
+			}
 			return c.proxyRead(ctx, "/api/v1/agents/"+url.PathEscape(id)+"/usage", q,
-				fmt.Sprintf("Agent not found: id=%s. Use list_agents to find valid IDs or slugs.", id),
+				c.agentRefNotFound(ctx, id),
 				"days.model", "days.provider", "by_project.project")
 		},
 	)
@@ -176,7 +182,7 @@ func registerObservabilityTools(s *server.MCPServer) {
 			q := url.Values{}
 			setIf(q, "range", req.GetString("range", ""))
 			setIf(q, "kind", req.GetString("kind", ""))
-			return c.proxyRead(ctx, "/api/v1/dependencies", q, "",
+			return c.proxyRead(ctx, "/api/v1/dependencies", q, nil,
 				"dependencies.name", "dependencies.agents.name")
 		},
 	)
@@ -193,7 +199,7 @@ func registerObservabilityTools(s *server.MCPServer) {
 			if err != nil {
 				return mcp.NewToolResultError(err.Error()), nil
 			}
-			return c.proxyRead(ctx, "/api/v1/agents/discovered", nil, "", "discovered.source_name")
+			return c.proxyRead(ctx, "/api/v1/agents/discovered", nil, nil, "discovered.source_name")
 		},
 	)
 
@@ -246,7 +252,9 @@ func registerObservabilityTools(s *server.MCPServer) {
 			// attribute it sent. reason, outcome, protocol and signal are
 			// words the server picks from fixed sets.
 			return c.proxyRead(ctx, "/api/v1/checks/"+url.PathEscape(id)+"/trace-diagnostics", nil,
-				fmt.Sprintf("Monitor not found: id=%s. Use list_monitors to find valid IDs, or create_monitor first.", id),
+				func() *mcp.CallToolResult {
+					return mcp.NewToolResultError(fmt.Sprintf("Monitor not found: id=%s. Use list_monitors to find valid IDs, or create_monitor first.", quoteArg(id)))
+				},
 				"attempts.user_agent", "summary.rid", "summary.model")
 		},
 	)
@@ -260,10 +268,19 @@ func setIf(q url.Values, key, value string) {
 	}
 }
 
+// agentRefNotFound is proxyRead's notFound for the agent routes that take an id
+// or a slug, where the API answers 404 whatever the shape of the value.
+func (c *APIClient) agentRefNotFound(ctx context.Context, ref string) func() *mcp.CallToolResult {
+	return func() *mcp.CallToolResult {
+		return c.unknownAgent(ctx, agentRefusal{arg: "id", id: ref,
+			fallback: fmt.Sprintf("Agent not found: id=%s. Use list_agents to find valid IDs or slugs.", quoteArg(ref))})
+	}
+}
+
 // proxyRead GETs path?query and returns the body verbatim inside the
-// untrusted-output envelope naming fields. notFound is the error a 404
-// becomes; an empty string reports the server's own problem instead.
-func (c *APIClient) proxyRead(ctx context.Context, path string, query url.Values, notFound string, fields ...string) (*mcp.CallToolResult, error) {
+// untrusted-output envelope naming fields. notFound builds the error a 404
+// becomes; nil reports the server's own problem instead.
+func (c *APIClient) proxyRead(ctx context.Context, path string, query url.Values, notFound func() *mcp.CallToolResult, fields ...string) (*mcp.CallToolResult, error) {
 	target := c.BaseURL + path
 	if len(query) > 0 {
 		target += "?" + query.Encode()
@@ -278,8 +295,8 @@ func (c *APIClient) proxyRead(ctx context.Context, path string, query url.Values
 		return mcp.NewToolResultError(fmt.Sprintf("API request failed: %v", err)), nil
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusNotFound && notFound != "" {
-		return mcp.NewToolResultError(notFound), nil
+	if resp.StatusCode == http.StatusNotFound && notFound != nil {
+		return notFound(), nil
 	}
 	if resp.StatusCode != http.StatusOK {
 		return mcp.NewToolResultError(c.problem(resp).Error()), nil

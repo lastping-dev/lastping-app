@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/mark3labs/mcp-go/mcp"
@@ -259,7 +260,10 @@ func (c *APIClient) listAgents(ctx context.Context) (*mcp.CallToolResult, error)
 }
 
 func (c *APIClient) getAgent(ctx context.Context, id string) (*mcp.CallToolResult, error) {
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+"/api/v1/agents/"+id, nil)
+	if dotSegment(id) {
+		return c.unknownAgent(ctx, agentRefusal{arg: "id", id: id, malformed: true, fallback: invalidAgentID("id", id)}), nil
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+"/api/v1/agents/"+url.PathEscape(id), nil)
 	if err != nil {
 		return mcp.NewToolResultError(buildFailed(err).Error()), nil
 	}
@@ -272,10 +276,15 @@ func (c *APIClient) getAgent(ctx context.Context, id string) (*mcp.CallToolResul
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusNotFound {
-		return mcp.NewToolResultError(fmt.Sprintf("Agent not found: id=%s. Use list_agents to find valid IDs, or register_agent first.", id)), nil
+		return c.unknownAgent(ctx, agentRefusal{arg: "id", id: id,
+			fallback: fmt.Sprintf("Agent not found: id=%s. Use list_agents to find valid IDs, or register_agent first.", quoteArg(id))}), nil
 	}
 	if resp.StatusCode != http.StatusOK {
-		return mcp.NewToolResultError(c.problem(resp).Error()), nil
+		problem := c.problem(resp).Error()
+		if agentIDMalformed(resp.StatusCode, id) {
+			return c.unknownAgent(ctx, agentRefusal{arg: "id", id: id, malformed: true, fallback: problem}), nil
+		}
+		return mcp.NewToolResultError(problem), nil
 	}
 
 	var ag Agent
@@ -287,6 +296,9 @@ func (c *APIClient) getAgent(ctx context.Context, id string) (*mcp.CallToolResul
 }
 
 func (c *APIClient) updateAgent(ctx context.Context, id string, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+	if dotSegment(id) {
+		return mcp.NewToolResultError(invalidAgentID("id", id)), nil
+	}
 	args := req.GetArguments()
 	body := map[string]interface{}{}
 	if v, ok := args["name"].(string); ok && v != "" {
@@ -311,7 +323,7 @@ func (c *APIClient) updateAgent(ctx context.Context, id string, req mcp.CallTool
 	}
 
 	data, _ := json.Marshal(body)
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPatch, c.BaseURL+"/api/v1/agents/"+id, bytes.NewReader(data))
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPatch, c.BaseURL+"/api/v1/agents/"+url.PathEscape(id), bytes.NewReader(data))
 	if err != nil {
 		return mcp.NewToolResultError(buildFailed(err).Error()), nil
 	}
@@ -324,7 +336,7 @@ func (c *APIClient) updateAgent(ctx context.Context, id string, req mcp.CallTool
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusNotFound {
-		return mcp.NewToolResultError(fmt.Sprintf("Agent not found: id=%s. Use list_agents to find valid IDs, or register_agent first.", id)), nil
+		return mcp.NewToolResultError(fmt.Sprintf("Agent not found: id=%s. Use list_agents to find valid IDs, or register_agent first.", quoteArg(id))), nil
 	}
 	if resp.StatusCode != http.StatusOK {
 		return mcp.NewToolResultError(c.problem(resp).Error()), nil
@@ -344,7 +356,10 @@ func (c *APIClient) updateAgent(ctx context.Context, id string, req mcp.CallTool
 }
 
 func (c *APIClient) deleteAgent(ctx context.Context, id string) (*mcp.CallToolResult, error) {
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodDelete, c.BaseURL+"/api/v1/agents/"+id, nil)
+	if dotSegment(id) {
+		return mcp.NewToolResultError(invalidAgentID("id", id)), nil
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodDelete, c.BaseURL+"/api/v1/agents/"+url.PathEscape(id), nil)
 	if err != nil {
 		return mcp.NewToolResultError(buildFailed(err).Error()), nil
 	}
@@ -357,7 +372,7 @@ func (c *APIClient) deleteAgent(ctx context.Context, id string) (*mcp.CallToolRe
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusNotFound {
-		return mcp.NewToolResultError(fmt.Sprintf("Agent not found: id=%s. Use list_agents to find valid IDs, or register_agent first.", id)), nil
+		return mcp.NewToolResultError(fmt.Sprintf("Agent not found: id=%s. Use list_agents to find valid IDs, or register_agent first.", quoteArg(id))), nil
 	}
 	if resp.StatusCode != http.StatusNoContent {
 		return mcp.NewToolResultError(c.problem(resp).Error()), nil
