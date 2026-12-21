@@ -113,6 +113,9 @@ func registerObservabilityTools(s *server.MCPServer) {
 			q := url.Values{}
 			setIf(q, "range", req.GetString("range", ""))
 			setIf(q, "direction", req.GetString("direction", ""))
+			if dotSegment(id) {
+				return c.unknownAgent(ctx, agentRefusal{arg: "id", id: id, malformed: true, fallback: invalidAgentID("id", id)}), nil
+			}
 			return c.proxyRead(ctx, "/api/v1/agents/"+url.PathEscape(id)+"/calls", q,
 				c.agentRefNotFound(ctx, id),
 				"calls.name", "calls.operations.name")
@@ -151,6 +154,9 @@ func registerObservabilityTools(s *server.MCPServer) {
 			if id == "" {
 				return c.proxyRead(ctx, "/api/v1/agents/usage", q, nil,
 					"days.model", "days.provider", "by_agent.name", "by_project.project")
+			}
+			if dotSegment(id) {
+				return c.unknownAgent(ctx, agentRefusal{arg: "id", id: id, malformed: true, fallback: invalidAgentID("id", id)}), nil
 			}
 			return c.proxyRead(ctx, "/api/v1/agents/"+url.PathEscape(id)+"/usage", q,
 				c.agentRefNotFound(ctx, id),
@@ -247,7 +253,7 @@ func registerObservabilityTools(s *server.MCPServer) {
 			// words the server picks from fixed sets.
 			return c.proxyRead(ctx, "/api/v1/checks/"+url.PathEscape(id)+"/trace-diagnostics", nil,
 				func() *mcp.CallToolResult {
-					return mcp.NewToolResultError(fmt.Sprintf("Monitor not found: id=%s. Use list_monitors to find valid IDs, or create_monitor first.", id))
+					return mcp.NewToolResultError(fmt.Sprintf("Monitor not found: id=%s. Use list_monitors to find valid IDs, or create_monitor first.", quoteArg(id)))
 				},
 				"attempts.user_agent", "summary.rid", "summary.model")
 		},
@@ -266,8 +272,8 @@ func setIf(q url.Values, key, value string) {
 // or a slug, where the API answers 404 whatever the shape of the value.
 func (c *APIClient) agentRefNotFound(ctx context.Context, ref string) func() *mcp.CallToolResult {
 	return func() *mcp.CallToolResult {
-		return c.unknownAgent(ctx, "id", ref, false,
-			fmt.Sprintf("Agent not found: id=%s. Use list_agents to find valid IDs or slugs.", ref))
+		return c.unknownAgent(ctx, agentRefusal{arg: "id", id: ref,
+			fallback: fmt.Sprintf("Agent not found: id=%s. Use list_agents to find valid IDs or slugs.", quoteArg(ref))})
 	}
 }
 
