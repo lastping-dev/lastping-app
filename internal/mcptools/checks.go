@@ -144,6 +144,20 @@ type Check struct {
 	Repo            *string    `json:"repo,omitempty"`
 	SplitByRepo     bool       `json:"split_by_repo"`
 	Repos           *RepoSplit `json:"repos,omitempty"`
+	// QuietPattern is set when the monitor keeps going quiet for about the
+	// same time, longer than its silence limit. Its message is LastPing's own
+	// sentence and gives both readings: a normal pause, or a run that is
+	// really missed. Omitted when the API reports null.
+	QuietPattern *CheckQuietPattern `json:"quiet_pattern,omitempty"`
+}
+
+// CheckQuietPattern is the API's quiet_pattern block.
+type CheckQuietPattern struct {
+	PauseS     int64  `json:"pause_s"`
+	Days       int    `json:"days"`
+	WindowDays int    `json:"window_days"`
+	LimitS     int64  `json:"limit_s"`
+	Message    string `json:"message"`
 }
 
 // RepoSplit is a parent monitor's repositories (the Check schema's repos).
