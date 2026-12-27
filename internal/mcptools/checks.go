@@ -52,7 +52,7 @@ type Check struct {
 	// reading back a monitor sees the value it just wrote rather than
 	// silently losing it.
 	BlockedTimeoutS *int64 `json:"blocked_timeout_s,omitempty"`
-	// ExpectEveryS is the silence floor. nil means "no floor", which for an
+	// ExpectEveryS is the silence limit. nil means "no limit", which for an
 	// on_demand monitor means nothing at all is armed between runs. Decoded so
 	// an agent can read back whether the monitor it is about to trust actually
 	// has an absence deadline.
@@ -144,6 +144,20 @@ type Check struct {
 	Repo            *string    `json:"repo,omitempty"`
 	SplitByRepo     bool       `json:"split_by_repo"`
 	Repos           *RepoSplit `json:"repos,omitempty"`
+	// QuietPattern is set when the monitor keeps going quiet for about the
+	// same time, longer than its silence limit. Its message is LastPing's own
+	// sentence and gives both readings: a normal pause, or a run that is
+	// really missed. Omitted when the API reports null.
+	QuietPattern *CheckQuietPattern `json:"quiet_pattern,omitempty"`
+}
+
+// CheckQuietPattern is the API's quiet_pattern block.
+type CheckQuietPattern struct {
+	PauseS     int64  `json:"pause_s"`
+	Days       int    `json:"days"`
+	WindowDays int    `json:"window_days"`
+	LimitS     int64  `json:"limit_s"`
+	Message    string `json:"message"`
 }
 
 // RepoSplit is a parent monitor's repositories (the Check schema's repos).
@@ -302,11 +316,11 @@ const (
 		"Separate from the 'blocked' notification a route delivers (held 10 minutes, sent at most once per blocked stretch of a run). " +
 		"Accepted on every monitor_type."
 
-	expectEveryDesc = "Silence floor in seconds: a 'silence' incident opens when no ping of any kind (success, start, fail, step) arrives within this window, " +
-		"timed from the monitor's last activity. It is the only absence rule an 'on_demand' monitor has. " +
-		"It stands down while a run is in flight (the run clock owns that), and a 'blocked' ping pauses it up to blocked_timeout_s. " +
+	expectEveryDesc = "Silence limit in seconds: a 'silence' incident opens when no run has finished (success or fail ping) for this long and no run is in progress. " +
+		"Start, step and note pings do not restart it; on an 'on_demand' monitor trace activity does. " +
+		"It is the only absence rule an 'on_demand' monitor has. A 'blocked' ping pauses it up to blocked_timeout_s. " +
 		"On 'simple'/'cron' monitors it joins the schedule deadline as whichever is sooner, so it can only tighten detection. " +
-		"Unset (default): no floor. Range 60-31536000. Accepted on every monitor_type and schedule_kind."
+		"Unset (default): no limit. Range 60-31536000. Accepted on every monitor_type and schedule_kind."
 
 	notifyMinRunDesc = "Notification duration floor in seconds: a run shorter than this sends no info-class notification (success, every-run, note), " +
 		"so a trivial agent run does not notify a destination those events are routed to. " +
@@ -490,7 +504,7 @@ func registerCheckTools(s *server.MCPServer) {
 			mcp.WithNumber("blocked_timeout_s", mcp.Description(blockedTimeoutDesc+
 				" On an upsert (existing slug), omitting it clears the value back to the 24h default.")),
 			mcp.WithNumber("expect_every_s", mcp.Description(expectEveryDesc+
-				" On an upsert (existing slug), omitting it clears the value and turns the silence floor off.")),
+				" On an upsert (existing slug), omitting it clears the value and turns the silence limit off.")),
 			mcp.WithNumber("notify_min_run_s", mcp.Description(notifyMinRunDesc+
 				" On an upsert (existing slug), omitting it clears the value and turns the floor off.")),
 			mcp.WithNumber("runaway_ceiling", mcp.Description(runawayCeilingDesc+
@@ -587,7 +601,7 @@ func registerCheckTools(s *server.MCPServer) {
 			mcp.WithNumber("blocked_timeout_s", mcp.Description(blockedTimeoutDesc+
 				" Omitted: unchanged; 0 clears it (the 24h default applies).")),
 			mcp.WithNumber("expect_every_s", mcp.Description(expectEveryDesc+
-				" Omitted: unchanged; 0 clears it and turns the silence floor off.")),
+				" Omitted: unchanged; 0 clears it and turns the silence limit off.")),
 			mcp.WithNumber("notify_min_run_s", mcp.Description(notifyMinRunDesc+
 				" Omitted: unchanged; 0 clears it and turns the floor off.")),
 			mcp.WithNumber("runaway_ceiling", mcp.Description(runawayCeilingDesc+
