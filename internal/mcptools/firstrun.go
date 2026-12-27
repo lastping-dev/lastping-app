@@ -68,7 +68,9 @@ func setUpMonitoringBody(what string) string {
 	} else {
 		b.WriteString("2. Ask me what I run unattended: " + unattendedWorkMine + ".\n")
 	}
-	b.WriteString("3. Propose one monitor for each, with a name and how often it runs, and wait for my agreement.\n")
+	b.WriteString("3. For each one, find out when it runs: the exact times and timezone if it has fixed times, " +
+		"or the interval if it repeats evenly, and how late it may be before I want an alert. Ask me rather than guessing. " +
+		"Propose one monitor for each, with a name and that schedule, and wait for my agreement.\n")
 	b.WriteString("4. After I agree, create them with create_monitor.\n")
 	b.WriteString("5. For each one, call get_ping_instructions and add exactly what it returns. " +
 		"Where it is a change only I can make, show me the steps.\n\n")
