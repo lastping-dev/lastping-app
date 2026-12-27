@@ -304,8 +304,9 @@ const (
 
 	expectEveryDesc = "Silence floor in seconds: a 'silence' incident opens when no ping of any kind (success, start, fail, step) arrives within this window, " +
 		"timed from the monitor's last activity. It is the only absence rule an 'on_demand' monitor has. " +
-		"It stands down while a run is in flight (the run clock owns that), and a 'blocked' ping pauses it up to blocked_timeout_s. " +
+		"It stands down while a run is in flight, and a 'blocked' ping pauses it up to blocked_timeout_s. " +
 		"On 'simple'/'cron' monitors it joins the schedule deadline as whichever is sooner, so it can only tighten detection. " +
+		"One value cannot fit uneven fixed times; a 'cron' schedule can. " +
 		"Unset (default): no floor. Range 60-31536000. Accepted on every monitor_type and schedule_kind."
 
 	notifyMinRunDesc = "Notification duration floor in seconds: a run shorter than this sends no info-class notification (success, every-run, note), " +
@@ -367,7 +368,7 @@ const (
 	onDemandTradeoffDesc = "'on_demand' has no cadence (period_s or cron_expr with it is a 400) and arms no absence deadline between runs: " +
 		"an agent that is never invoked again raises nothing unless expect_every_s is set, and an idle healthy agent never raises a false 'late'. " +
 		"Once a run starts, max_runtime_s, step_timeout_s and blocked_timeout_s still apply. " +
-		"'simple'/'cron' fit work on a cadence; 'on_demand' fits irregular invocation."
+		"'simple' fits an even interval, 'cron' fixed times (uneven hours too), 'on_demand' irregular invocation."
 
 	// onDemandGraceDefaultDesc is the sentence create_monitor's grace_s
 	// carries about the default createMonitor fills in.
@@ -477,7 +478,7 @@ func registerCheckTools(s *server.MCPServer) {
 				"Not accepted on an http monitor, and neither are period_s, cron_expr and tz: its schedule comes from probe_interval_s (400 FIELD_NOT_IN_SHAPE). "+
 				onDemandTradeoffDesc)),
 			mcp.WithNumber("period_s", mcp.Description("Ping interval in seconds. Required when schedule_kind='simple'.")),
-			mcp.WithString("cron_expr", mcp.Description("5-field cron expression, e.g. '0 3 * * *'. Required when schedule_kind='cron'.")),
+			mcp.WithString("cron_expr", mcp.Description("5-field cron expression, e.g. '0 3 * * *', or '0 3,17,20 * * *' for 03:00, 17:00 and 20:00. Required when schedule_kind='cron'.")),
 			mcp.WithString("tz", mcp.Description("IANA timezone for cron evaluation. Defaults to UTC.")),
 			mcp.WithNumber("grace_s", mcp.Description("Grace period in seconds after a ping is due before alerting. "+onDemandGraceDefaultDesc+
 				" On an upsert (existing slug), omitting it on an on_demand monitor sets 300.")),
@@ -575,7 +576,7 @@ func registerCheckTools(s *server.MCPServer) {
 			mcp.WithString("schedule_kind", mcp.Description("'simple', 'cron' or 'on_demand'. Not accepted on an http monitor, and neither are period_s, "+
 				"cron_expr and tz: its schedule comes from probe_interval_s (400 FIELD_NOT_IN_SHAPE). "+onDemandTradeoffDesc)),
 			mcp.WithNumber("period_s", mcp.Description("Ping interval in seconds (for schedule_kind='simple').")),
-			mcp.WithString("cron_expr", mcp.Description("5-field cron expression (for schedule_kind='cron').")),
+			mcp.WithString("cron_expr", mcp.Description("5-field cron expression (for schedule_kind='cron'), e.g. '0 3,17,20 * * *' for 03:00, 17:00 and 20:00.")),
 			mcp.WithString("tz", mcp.Description("IANA timezone for cron evaluation.")),
 			mcp.WithNumber("grace_s", mcp.Description("Grace period in seconds.")),
 			mcp.WithNumber("failure_threshold", mcp.Description(failureThresholdDesc+" Omitted: unchanged.")),

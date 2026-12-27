@@ -186,3 +186,22 @@ func TestListAPIKeys_DescriptionSaysOnlyAnAdminKeyCanCallIt(t *testing.T) {
 	}
 	t.Fatal("list_api_keys not served")
 }
+
+// The guided set-up asks for the job's real times. "How often it runs" got one
+// interval for jobs at uneven hours, and a false alert every day.
+func TestPrompts_SetUpMonitoringAsksForExactTimes(t *testing.T) {
+	for name, args := range map[string]map[string]string{
+		"nothing named": nil,
+		"a job named":   {"what": "my nightly backup"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			text := promptText(t, args)
+			require.Contains(t, text, "the exact times and timezone if it has fixed times")
+			require.Contains(t, text, "how late it may be before I want an alert")
+			require.Contains(t, text, "Ask me rather than guessing.")
+			require.NotContains(t, text, "how often it runs")
+			require.Less(t, strings.Index(text, "the exact times"), strings.Index(text, "create them with create_monitor"),
+				"the times are asked for before anything is created")
+		})
+	}
+}

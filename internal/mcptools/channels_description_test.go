@@ -172,3 +172,18 @@ func TestDestinationTools_ScopeSentenceStillLeads(t *testing.T) {
 		})
 	}
 }
+
+// A job at uneven fixed hours has no single right gap: one value alerts every
+// day in its longest gap, or misses a run in a short one. Assistants chose
+// exactly that, so both places they read when choosing must name the exact
+// schedule instead.
+func TestScheduleDescriptions_UnevenFixedHoursAreACronSchedule(t *testing.T) {
+	for _, tool := range []string{"create_monitor", "update_monitor"} {
+		kind := paramDescription(t, tool, "schedule_kind")
+		require.Contains(t, kind, "'simple' fits an even interval, 'cron' fixed times (uneven hours too), 'on_demand' irregular invocation.", tool)
+		require.Contains(t, paramDescription(t, tool, "cron_expr"), "'0 3,17,20 * * *' for 03:00, 17:00 and 20:00", tool)
+
+		floor := paramDescription(t, tool, "expect_every_s")
+		require.Contains(t, floor, "One value cannot fit uneven fixed times; a 'cron' schedule can.", tool)
+	}
+}
