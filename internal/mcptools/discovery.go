@@ -82,7 +82,7 @@ const discoverReconcileSourcesDesc = "The full scan as a JSON array string, e.g.
 	`'[{"source_kind":"crontab","source_ref":"/etc/cron.d/backup:/usr/local/bin/backup.sh","schedule_cron":"0 3 * * *","tz":"Europe/Berlin"}]'` + ". " +
 	"Fields: source_kind, source_ref (required), name (default source_ref), schedule_cron (5-field, when one was read), " +
 	"tz (IANA zone the cron fires in; required on a crontab or systemd-timer entry with schedule_cron), " +
-	"suggested_expect_every_s (overrides the silence floor). " +
+	"suggested_expect_every_s (overrides the silence limit). " +
 	"An omitted source is reported orphaned; '[]' orphans every discovered monitor, deleting none. " +
 	"At most 1000 entries; a repeated source_kind/source_ref pair is rejected. The 100-monitor cap covers the whole batch; " +
 	"one invalid entry rejects it all."

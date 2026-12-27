@@ -219,7 +219,7 @@ func (c *APIClient) registerAgent(ctx context.Context, name, description string)
 			"Naming an agent that does not exist is an error, never an implicit create, so keep this agent_id for every monitor this agent owns. "+
 			"Once the monitor exists, call get_ping_instructions with its id and read its reporting_options field to choose how this agent should report: "+
 			"how_to, the manual protocol, is the UNIVERSAL default — it works in any agent, any language, any tool, with no prerequisite, so set "+
-			"expect_every_s (the silence floor) alongside it and a lapse opens a detected incident instead of the monitor reading healthy forever. "+
+			"expect_every_s (the silence limit) alongside it and a lapse opens a detected incident instead of the monitor reading healthy forever. "+
 			"get_ping_instructions returns hook_install, an optional shortcut that automates the same protocol through the named client's own hooks and can additionally send blocked/note, "+
 			"when its tool argument is \"claude-code\" (or \"codex\" or \"antigravity\"); without tool it returns no hook_install. "+
 			"A hook install is specific to the client it names: its steps do not carry over to a different agent, which reports through how_to.",

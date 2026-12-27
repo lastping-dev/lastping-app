@@ -188,3 +188,15 @@ func TestToolDefinitions_KeepRestoredFacts(t *testing.T) {
 		assert.Contains(t, desc, c.phrase, c.tool)
 	}
 }
+
+// Only a finished run restarts the silence limit. The text once said any ping
+// does, a start or a step included.
+func TestExpectEvery_DescribesWhatRestartsTheLimit(t *testing.T) {
+	for _, tool := range []string{"create_monitor", "update_monitor"} {
+		desc := paramDescription(t, tool, "expect_every_s")
+		assert.Contains(t, desc, "no run has finished (success or fail ping)", tool)
+		assert.Contains(t, desc, "no run is in progress", tool)
+		assert.Contains(t, desc, "Start, step and note pings do not restart it", tool)
+		assert.NotContains(t, desc, "any kind", tool)
+	}
+}

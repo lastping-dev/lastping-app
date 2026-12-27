@@ -136,7 +136,7 @@ type PingInstructions struct {
 	// HowTo is the manual protocol: the UNIVERSAL path, fitting any agent, any
 	// language, any tool, with no prerequisite -- unlike HookInstall (Claude
 	// Code only) or RunWrapper (needs a command to wrap). Paired with
-	// expect_every_s (the silence floor, set via update_monitor), an agent
+	// expect_every_s (the silence limit, set via update_monitor), an agent
 	// that quietly stops sending these pings opens a detected `silence`
 	// incident instead of leaving its monitor reading healthy forever -- which
 	// is why this is offered as the default any agent can rely on, not a
